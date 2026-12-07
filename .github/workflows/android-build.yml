@@ -32,12 +32,13 @@ jobs:
 
       - name: Decode release keystore (if configured)
         id: keystore
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-          echo "store_file=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            echo "store_file=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace
