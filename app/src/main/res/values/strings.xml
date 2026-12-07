@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Gemini Usage</string>
+    <string name="widget_description">Gemini usage quotas and sync status.</string>
+    <string name="widget_adaptive_name">Gemini Quota · Adaptive</string>
+    <string name="widget_adaptive_desc">Automatically morphs between Mini Pill, Dual, and Full Forecast as you resize it.</string>
+    <string name="widget_dual_name">Gemini Quota · Dual</string>
+    <string name="widget_dual_desc">Responsive Session and Weekly quotas with progress bars and reset timers.</string>
+    <string name="widget_compact_name">Gemini Quota · Compact</string>
+    <string name="widget_compact_desc">Responsive Session quota gauge and reset timer.</string>
+    <string name="widget_forecast_name">Gemini Quota · Forecast</string>
+    <string name="widget_forecast_desc">Session and Weekly quotas with run-out ETA, projected remaining, and daily pace.</string>
+    <string name="widget_pill_name">Gemini Quota · Mini Pill</string>
+    <string name="widget_pill_desc">Ultra-compact responsive Session and Weekly dual-bar status pill.</string>
+</resources>

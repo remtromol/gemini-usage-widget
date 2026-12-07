@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".GeminiUsageApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.GeminiUsageWidget">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Variant 1: Adaptive (morphs Mini Pill -> Dual -> Full Forecast on resize) -->
+        <receiver
+            android:name=".widget.AdaptiveQuotaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_adaptive_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_adaptive" />
+        </receiver>
+
+        <!-- Variant 2: Dual Session + Weekly (responsive across 2x1 / 2x2 / 4x1 / 4x2) -->
+        <receiver
+            android:name=".widget.GeminiUsageWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_dual_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_dual" />
+        </receiver>
+
+        <!-- Variant 3: Compact Session (responsive across 2x1 / 2x2 / 4x1) -->
+        <receiver
+            android:name=".widget.CompactQuotaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_compact_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_compact" />
+        </receiver>
+
+        <!-- Variant 4: Forecast Dashboard (responsive across 2x2 / 4x2 / 4x3+) -->
+        <receiver
+            android:name=".widget.ForecastQuotaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_forecast_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_forecast" />
+        </receiver>
+
+        <!-- Variant 5: Mini Dual Pill (responsive across 2x1 / 4x1 / 2x2) -->
+        <receiver
+            android:name=".widget.MiniPillWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pill_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pill" />
+        </receiver>
+    </application>
+
+</manifest>
