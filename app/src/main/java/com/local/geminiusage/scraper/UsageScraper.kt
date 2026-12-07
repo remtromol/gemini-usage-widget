@@ -1,12 +1,16 @@
 package com.local.geminiusage.scraper
 
+import android.webkit.WebSettings
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.local.geminiusage.data.ScrapeResult
 import com.local.geminiusage.data.SyncStatus
 import org.json.JSONObject
 import org.json.JSONTokener
 
 /**
- * Isolated JavaScript scraping and DOM inspection logic for https://gemini.google.com/usage.
+ * Isolated JavaScript scraping, MutationObserver push bridge, and DOM inspection logic
+ * for https://gemini.google.com/usage.
  *
  * Primary strategy anchors strictly to the page's section headings ("Current usage" for Session,
  * "Weekly limit" for Weekly) and parses each line individually so Session & Weekly never swap
@@ -15,9 +19,35 @@ import org.json.JSONTokener
 object UsageScraper {
 
     const val USAGE_URL: String = "https://gemini.google.com/usage"
+    const val JS_BRIDGE_NAME: String = "GeminiQuotaBridge"
 
-    fun sanitizeUserAgent(defaultUserAgent: String): String {
-        return defaultUserAgent.replace("; wv)", ")").replace(" wv)", ")")
+    private const val FALLBACK_DESKTOP_MOBILE_UA: String =
+        "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+    fun sanitizeUserAgent(defaultUserAgent: String?): String {
+        if (defaultUserAgent.isNullOrBlank()) return FALLBACK_DESKTOP_MOBILE_UA
+        return defaultUserAgent
+            .replace("; wv)", ")")
+            .replace(" wv)", ")")
+            .replace(Regex("""\bVersion/\d+\.\d+\s*"""), "")
+    }
+
+    /**
+     * Enables native Android WebAuthn / Passkey prompts inside WebView when supported by the
+     * device's Android System WebView APK (WebView 124+ via AndroidX WebKit).
+     */
+    fun enablePasskeySupportIfAvailable(settings: WebSettings): Boolean {
+        return runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+                WebSettingsCompat.setWebAuthenticationSupport(
+                    settings,
+                    WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER
+                )
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
     }
 
     val EXTRACTION_JS: String = """
@@ -254,6 +284,47 @@ object UsageScraper {
           } catch (e) {
             return 'DOM Inspector error: ' + String(e);
           }
+        })();
+    """.trimIndent()
+
+    /**
+     * Installs an event-driven MutationObserver on the current document that runs EXTRACTION_JS
+     * immediately and on DOM mutations (debounced to 120ms), pushing results straight to
+     * window.GeminiQuotaBridge.onScrapeJson(json) the instant quota or sign-in state settles.
+     */
+    val INSTALL_OBSERVER_JS: String = """
+        (function() {
+          if (window.__geminiQuotaObserverInstalled) return 'already-installed';
+          window.__geminiQuotaObserverInstalled = true;
+          var timer = null;
+          var lastDelivered = '';
+
+          function checkNow() {
+            try {
+              var rawJson = $EXTRACTION_JS;
+              if (!rawJson || rawJson === lastDelivered) return;
+              var parsed = JSON.parse(rawJson);
+              if (parsed.status === 'OK' || parsed.status === 'SIGN_IN_REQUIRED') {
+                lastDelivered = rawJson;
+                if (window.$JS_BRIDGE_NAME && window.$JS_BRIDGE_NAME.onScrapeJson) {
+                  window.$JS_BRIDGE_NAME.onScrapeJson(rawJson);
+                }
+              }
+            } catch (err) {}
+          }
+
+          checkNow();
+
+          var target = document.documentElement || document.body;
+          if (target && typeof MutationObserver !== 'undefined') {
+            var obs = new MutationObserver(function() {
+              if (timer) clearTimeout(timer);
+              timer = setTimeout(checkNow, 120);
+            });
+            obs.observe(target, { childList: true, subtree: true, characterData: true, attributes: true });
+          }
+          setInterval(checkNow, 900);
+          return 'installed';
         })();
     """.trimIndent()
 

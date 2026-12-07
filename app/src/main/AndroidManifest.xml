@@ -23,7 +23,17 @@
             </intent-filter>
         </activity>
 
-        <!-- Variant 1: Adaptive (morphs Mini Pill -> Dual -> Full Forecast on resize) -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:label="Configure Gemini Widget"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Variant 1: Adaptive (morphs Mini Pill -> Horizontal Dual -> Full Forecast on resize) -->
         <receiver
             android:name=".widget.AdaptiveQuotaWidgetReceiver"
             android:exported="true"
@@ -36,7 +46,7 @@
                 android:resource="@xml/widget_info_adaptive" />
         </receiver>
 
-        <!-- Variant 2: Dual Session + Weekly (responsive across 2x1 / 2x2 / 4x1 / 4x2) -->
+        <!-- Variant 2: Dual Session + Weekly (responsive side-by-side horizontal tiles) -->
         <receiver
             android:name=".widget.GeminiUsageWidgetReceiver"
             android:exported="true"
@@ -86,6 +96,84 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_pill" />
+        </receiver>
+
+        <!-- Variant 6: Dual Circular Ring Gauges (side-by-side donut arcs / concentric dual rings) -->
+        <receiver
+            android:name=".widget.RingGaugeWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_rings_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_rings" />
+        </receiver>
+
+        <!-- Variant 7: Sparkline Burn & Projection Chart -->
+        <receiver
+            android:name=".widget.SparklineQuotaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_sparkline_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_sparkline" />
+        </receiver>
+
+        <!-- Variant 8: Custom Studio (Per-Widget Reconfigurable Customizer) -->
+        <receiver
+            android:name=".widget.CustomQuotaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_custom_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_custom" />
+        </receiver>
+
+        <!-- Variant 9: 1x1 Single-Icon Concentric Micro Badge -->
+        <receiver
+            android:name=".widget.MicroBadgeWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_micro_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_micro" />
+        </receiver>
+
+        <!-- Variant 10: 7-Day Daily Burn Bar Chart -->
+        <receiver
+            android:name=".widget.DailyBurnBarsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_daily_bars_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_daily_bars" />
+        </receiver>
+
+        <!-- Variant 11: Pace-ometer Speedometer Gauge -->
+        <receiver
+            android:name=".widget.PaceGaugeWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pace_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_pace" />
         </receiver>
     </application>
 

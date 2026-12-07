@@ -7,35 +7,26 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.layout.width
-import com.local.geminiusage.MainActivity
 import com.local.geminiusage.data.SyncStatus
 import com.local.geminiusage.data.UsageAnalytics
 import com.local.geminiusage.data.UsageRepository
 import com.local.geminiusage.data.UsageSnapshot
+import com.local.geminiusage.data.WidgetConfigRepository
+import com.local.geminiusage.data.WidgetStyleConfig
 import com.local.geminiusage.data.WindowForecast
 import com.local.geminiusage.data.WindowKind
 
 /**
- * Variant 4: Responsive Forecast Dashboard Widget.
+ * Variant 4: Responsive Forecast Dashboard Widget (Side-by-side Session | Weekly + Run-Out ETA).
  */
 class ForecastQuotaWidget : GlanceAppWidget() {
 
@@ -43,6 +34,7 @@ class ForecastQuotaWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = UsageRepository(context).getSnapshot()
+        val style = WidgetConfigRepository(context).getGlobalConfig()
         val now = System.currentTimeMillis()
         val (sessionForecast, weeklyForecast) = computeForecasts(snapshot, now)
 
@@ -50,6 +42,7 @@ class ForecastQuotaWidget : GlanceAppWidget() {
             GlanceTheme {
                 ForecastWidgetBody(
                     snapshot = snapshot,
+                    style = style,
                     sessionForecast = sessionForecast,
                     weeklyForecast = weeklyForecast,
                     nowMillis = now
@@ -66,6 +59,7 @@ class ForecastQuotaWidgetReceiver : GlanceAppWidgetReceiver() {
 @Composable
 private fun ForecastWidgetBody(
     snapshot: UsageSnapshot,
+    style: WidgetStyleConfig,
     sessionForecast: WindowForecast?,
     weeklyForecast: WindowForecast?,
     nowMillis: Long
@@ -82,18 +76,13 @@ private fun ForecastWidgetBody(
         snapshot.sessionResetCountdown
     }
 
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(GlanceTheme.colors.widgetBackground)
-            .cornerRadius(22.dp)
-            .clickable(actionStartActivity<MainActivity>())
-            .padding(horizontal = if (isWide) 14.dp else 10.dp, vertical = if (isTall) 11.dp else 7.dp),
-        contentAlignment = Alignment.Center
+    StyledWidgetContainer(
+        style = style,
+        horizontalPadDp = if (isWide) 12 else 10,
+        verticalPadDp = if (isTall) 10 else 7
     ) {
         if (snapshot.status == SyncStatus.SIGN_IN_REQUIRED) {
-            SignInRequiredContent(detailed = isWide)
+            SignInRequiredContent(detailed = isWide, style = style)
         } else {
             Column(
                 modifier = GlanceModifier.fillMaxSize(),
@@ -103,58 +92,45 @@ private fun ForecastWidgetBody(
                     title = if (isWide) "Gemini Forecast" else "Forecast",
                     updatedText = snapshot.formattedLastUpdated(nowMillis),
                     showUpdated = isWide,
-                    iconSizeDp = 15
+                    iconSizeDp = 15,
+                    style = style
                 )
 
                 Spacer(modifier = GlanceModifier.height(if (isTall) 6.dp else 4.dp))
 
                 if (isWide) {
-                    Row(
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        QuotaMetricBlock(
-                            label = "Session",
-                            percent = snapshot.sessionRemainingPercent,
-                            level = snapshot.sessionLevel,
-                            resetText = snapshot.sessionResetCountdown,
-                            valueFontSp = 14,
-                            barHeightDp = 6,
-                            showReset = isTall,
-                            showLeftSuffix = false,
-                            modifier = GlanceModifier.defaultWeight()
-                        )
-                        if (snapshot.hasWeekly) {
-                            Spacer(modifier = GlanceModifier.width(12.dp))
-                            QuotaMetricBlock(
-                                label = "Weekly",
-                                percent = snapshot.weeklyRemainingPercent,
-                                level = snapshot.weeklyLevel,
-                                resetText = snapshot.weeklyResetCountdown,
-                                valueFontSp = 14,
-                                barHeightDp = 6,
-                                showReset = isTall,
-                                showLeftSuffix = false,
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                        }
-                    }
+                    HorizontalDualTilesRow(
+                        snapshot = snapshot,
+                        style = style,
+                        valueFontSp = 14,
+                        barHeightDp = 6,
+                        showReset = isTall,
+                        showWordSuffix = false
+                    )
                 } else {
-                    PillBarRow("S", snapshot.sessionRemainingPercent, quotaColorProvider(snapshot.sessionLevel))
-                    if (snapshot.hasWeekly) {
-                        Spacer(modifier = GlanceModifier.height(4.dp))
-                        PillBarRow("W", snapshot.weeklyRemainingPercent, quotaColorProvider(snapshot.weeklyLevel))
-                    }
+                    PillBarRow(
+                        tag = "S",
+                        percent = snapshot.sessionRemainingPercent,
+                        barColor = quotaColorProvider(snapshot.sessionLevel, style.accentPalette, WindowKind.SESSION),
+                        style = style
+                    )
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    PillBarRow(
+                        tag = "W",
+                        percent = snapshot.weeklyRemainingPercent,
+                        barColor = quotaColorProvider(snapshot.weeklyLevel, style.accentPalette, WindowKind.WEEKLY),
+                        style = style
+                    )
                 }
 
                 if (isLarge && sessionForecast != null && weeklyForecast != null) {
-                    Spacer(modifier = GlanceModifier.height(10.dp))
-                    ForecastFooterBlock(sessionForecast, snapshot.sessionResetCountdown, nowMillis, compact = !isWide)
-                    Spacer(modifier = GlanceModifier.height(8.dp))
-                    ForecastFooterBlock(weeklyForecast, snapshot.weeklyResetCountdown, nowMillis, compact = !isWide)
+                    Spacer(modifier = GlanceModifier.height(9.dp))
+                    ForecastFooterBlock(sessionForecast, snapshot.sessionResetCountdown, nowMillis, compact = !isWide, style = style)
+                    Spacer(modifier = GlanceModifier.height(7.dp))
+                    ForecastFooterBlock(weeklyForecast, snapshot.weeklyResetCountdown, nowMillis, compact = !isWide, style = style)
                 } else if (focusForecast != null && (isTall || isWide)) {
-                    Spacer(modifier = GlanceModifier.height(if (isTall) 8.dp else 4.dp))
-                    ForecastFooterBlock(focusForecast, focusResetText, nowMillis, compact = !isWide || !isTall)
+                    Spacer(modifier = GlanceModifier.height(if (isTall) 7.dp else 4.dp))
+                    ForecastFooterBlock(focusForecast, focusResetText, nowMillis, compact = !isWide || !isTall, style = style)
                 }
             }
         }

@@ -7,28 +7,23 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.width
-import com.local.geminiusage.MainActivity
 import com.local.geminiusage.data.SyncStatus
 import com.local.geminiusage.data.UsageRepository
 import com.local.geminiusage.data.UsageSnapshot
+import com.local.geminiusage.data.WidgetConfigRepository
+import com.local.geminiusage.data.WidgetStyleConfig
+import com.local.geminiusage.data.WindowKind
 
 /**
  * Variant 5: Responsive Ultra-Compact Dual Pill (Session + Weekly).
@@ -39,9 +34,10 @@ class MiniPillWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snapshot = UsageRepository(context).getSnapshot()
+        val style = WidgetConfigRepository(context).getGlobalConfig()
         provideContent {
             GlanceTheme {
-                MiniPillBody(snapshot)
+                MiniPillBody(snapshot = snapshot, style = style)
             }
         }
     }
@@ -52,29 +48,27 @@ class MiniPillWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun MiniPillBody(snapshot: UsageSnapshot) {
+private fun MiniPillBody(
+    snapshot: UsageSnapshot,
+    style: WidgetStyleConfig
+) {
     val size = LocalSize.current
     val isWide = size.width >= 200.dp
     val isTall = size.height >= 95.dp
 
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(GlanceTheme.colors.widgetBackground)
-            .cornerRadius(24.dp)
-            .clickable(actionStartActivity<MainActivity>())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+    StyledWidgetContainer(
+        style = style.copy(cornerRadiusDp = 24),
+        horizontalPadDp = 12,
+        verticalPadDp = 8
     ) {
         if (snapshot.status == SyncStatus.SIGN_IN_REQUIRED) {
-            SignInRequiredContent(detailed = isWide)
+            SignInRequiredContent(detailed = isWide, style = style)
         } else if (isTall && !isWide) {
             Column(
                 modifier = GlanceModifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WidgetHeaderRow("Quota", "", showUpdated = false, iconSizeDp = 14)
+                WidgetHeaderRow("Quota", "", showUpdated = false, iconSizeDp = 14, style = style)
                 Spacer(modifier = GlanceModifier.height(6.dp))
                 QuotaMetricBlock(
                     label = "Session",
@@ -83,7 +77,9 @@ private fun MiniPillBody(snapshot: UsageSnapshot) {
                     resetText = snapshot.sessionResetCountdown,
                     valueFontSp = 12,
                     barHeightDp = 6,
-                    showLeftSuffix = false
+                    showLeftSuffix = false,
+                    style = style,
+                    windowKind = WindowKind.SESSION
                 )
                 Spacer(modifier = GlanceModifier.height(6.dp))
                 QuotaMetricBlock(
@@ -93,12 +89,14 @@ private fun MiniPillBody(snapshot: UsageSnapshot) {
                     resetText = snapshot.weeklyResetCountdown,
                     valueFontSp = 12,
                     barHeightDp = 6,
-                    showLeftSuffix = false
+                    showLeftSuffix = false,
+                    style = style,
+                    windowKind = WindowKind.WEEKLY
                 )
             }
         } else {
-            val sReset = if (isWide) snapshot.sessionResetCountdown.removePrefix("Resets ").trim() else ""
-            val wReset = if (isWide) snapshot.weeklyResetCountdown.removePrefix("Resets ").trim() else ""
+            val sReset = if (isWide) snapshot.sessionResetCountdown else ""
+            val wReset = if (isWide) snapshot.weeklyResetCountdown else ""
             Row(
                 modifier = GlanceModifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
@@ -110,19 +108,21 @@ private fun MiniPillBody(snapshot: UsageSnapshot) {
                     PillBarRow(
                         tag = if (isWide) "Session" else "S",
                         percent = snapshot.sessionRemainingPercent,
-                        barColor = quotaColorProvider(snapshot.sessionLevel),
-                        resetHint = sReset
+                        barColor = quotaColorProvider(snapshot.sessionLevel, style.accentPalette, WindowKind.SESSION),
+                        resetHint = sReset,
+                        style = style
                     )
                     Spacer(modifier = GlanceModifier.height(if (isTall) 10.dp else 6.dp))
                     PillBarRow(
                         tag = if (isWide) "Weekly " else "W",
                         percent = snapshot.weeklyRemainingPercent,
-                        barColor = quotaColorProvider(snapshot.weeklyLevel),
-                        resetHint = wReset
+                        barColor = quotaColorProvider(snapshot.weeklyLevel, style.accentPalette, WindowKind.WEEKLY),
+                        resetHint = wReset,
+                        style = style
                     )
                 }
                 Spacer(modifier = GlanceModifier.width(8.dp))
-                RefreshIconButton(iconSizeDp = 14)
+                RefreshIconButton(iconSizeDp = 14, tint = secondaryTextColor(style))
             }
         }
     }

@@ -2,13 +2,25 @@
     <string name="app_name">Gemini Usage</string>
     <string name="widget_description">Gemini usage quotas and sync status.</string>
     <string name="widget_adaptive_name">Gemini Quota · Adaptive</string>
-    <string name="widget_adaptive_desc">Automatically morphs between Mini Pill, Dual, and Full Forecast as you resize it.</string>
+    <string name="widget_adaptive_desc">Automatically morphs between Mini Pill, Horizontal Dual, and Full Forecast as you resize it.</string>
     <string name="widget_dual_name">Gemini Quota · Dual</string>
-    <string name="widget_dual_desc">Responsive Session and Weekly quotas with progress bars and reset timers.</string>
+    <string name="widget_dual_desc">Side-by-side Session and Weekly quota cards with progress bars and reset timers.</string>
     <string name="widget_compact_name">Gemini Quota · Compact</string>
-    <string name="widget_compact_desc">Responsive Session quota gauge and reset timer.</string>
+    <string name="widget_compact_desc">Responsive Session quota gauge with reset timer and Weekly badge.</string>
     <string name="widget_forecast_name">Gemini Quota · Forecast</string>
-    <string name="widget_forecast_desc">Session and Weekly quotas with run-out ETA, projected remaining, and daily pace.</string>
+    <string name="widget_forecast_desc">Horizontal Session and Weekly quotas with run-out ETA, projected remaining, and daily pace.</string>
     <string name="widget_pill_name">Gemini Quota · Mini Pill</string>
     <string name="widget_pill_desc">Ultra-compact responsive Session and Weekly dual-bar status pill.</string>
+    <string name="widget_rings_name">Gemini Quota · Dual Rings</string>
+    <string name="widget_rings_desc">Side-by-side circular donut ring gauges (morphing into concentric rings when compact).</string>
+    <string name="widget_sparkline_name">Gemini Quota · Sparkline Chart</string>
+    <string name="widget_sparkline_desc">Live usage burn-rate curve and dashed reset projection chart on your home screen.</string>
+    <string name="widget_custom_name">Gemini Quota · Custom Studio</string>
+    <string name="widget_custom_desc" formatted="false">Fully customizable widget: choose theme, opacity, palette, Rings/Bars/Sparkline/7-Day/Pace-ometer, and % left vs % used (reconfigurable anytime).</string>
+    <string name="widget_micro_name">Gemini Quota · 1x1 Micro Badge</string>
+    <string name="widget_micro_desc">Single-icon 1x1 concentric Session + Weekly ring badge showing your bottleneck quota inside.</string>
+    <string name="widget_daily_bars_name">Gemini Quota · 7-Day Daily Bars</string>
+    <string name="widget_daily_bars_desc" formatted="false">7-day daily usage column chart plotted against your 14.3%/day safe daily budget line.</string>
+    <string name="widget_pace_name">Gemini Quota · Pace-ometer</string>
+    <string name="widget_pace_desc">Semicircular speedometer needle showing how far ahead (buffer) or behind (over-pace) your usage is.</string>
 </resources>

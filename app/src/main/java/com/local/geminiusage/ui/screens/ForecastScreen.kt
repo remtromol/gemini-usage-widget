@@ -133,7 +133,7 @@ fun ForecastScreen(snapshot: UsageSnapshot) {
         if (activeForecast == null) {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "No usage data yet. Open the Usage tab, sign into gemini.google.com/usage, and tap Test Scrape / Refresh.",
+                    text = "No usage data yet. Open the Usage tab and tap Sign In to Google Gemini (or import session cookies in Settings) to start tracking.",
                     modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
