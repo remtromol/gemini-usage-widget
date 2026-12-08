@@ -2,6 +2,8 @@ package com.local.geminiusage.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -42,9 +44,14 @@ class CompactQuotaWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetBreakpoints.ALL)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = UsageRepository(context).getSnapshot()
-        val style = WidgetConfigRepository(context).getGlobalConfig()
+        val appContext = context.applicationContext
+        val usageRepo = UsageRepository(appContext)
+        val configRepo = WidgetConfigRepository(appContext)
+        val initialSnapshot = usageRepo.getSnapshot()
+        val initialStyle = configRepo.getGlobalConfig()
         provideContent {
+            val snapshot by usageRepo.usageFlow.collectAsState(initial = initialSnapshot)
+            val style by configRepo.globalConfigFlow.collectAsState(initial = initialStyle)
             GlanceTheme {
                 CompactWidgetBody(snapshot = snapshot, style = style)
             }

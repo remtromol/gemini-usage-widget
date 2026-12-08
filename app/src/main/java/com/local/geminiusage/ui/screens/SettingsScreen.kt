@@ -5,16 +5,23 @@ import android.net.Uri
 import android.provider.Settings
 import android.webkit.CookieManager
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
@@ -27,10 +34,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,12 +48,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.local.geminiusage.data.AppColorSeed
+import com.local.geminiusage.data.AppShapeStyle
+import com.local.geminiusage.data.AppThemeConfig
+import com.local.geminiusage.data.AppThemeMode
+import com.local.geminiusage.data.AppThemeRepository
 import com.local.geminiusage.data.SyncStatus
 import com.local.geminiusage.data.UsageRepository
 import com.local.geminiusage.data.UsageSnapshot
@@ -56,15 +74,21 @@ import com.local.geminiusage.widget.WidgetUpdater
 import com.local.geminiusage.worker.SyncScheduler
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     snapshot: UsageSnapshot,
-    repository: UsageRepository
+    repository: UsageRepository,
+    themeConfig: AppThemeConfig = AppThemeConfig(),
+    themeRepository: AppThemeRepository? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val intervals = listOf(15, 30, 60)
+    val presetIntervals = listOf(1 to "1m", 5 to "5m", 15 to "15m", 30 to "30m", 60 to "1h")
     val widgetConfigRepo = remember(context) { WidgetConfigRepository(context.applicationContext) }
+    val resolvedThemeRepo = remember(context, themeRepository) {
+        themeRepository ?: AppThemeRepository(context.applicationContext)
+    }
     val globalWidgetConfig by widgetConfigRepo.globalConfigFlow.collectAsStateWithLifecycle(
         initialValue = WidgetStyleConfig()
     )
@@ -73,6 +97,13 @@ fun SettingsScreen(
     var showCookieImportDialog by remember { mutableStateOf(false) }
     var cookieInput by remember { mutableStateOf("") }
     var isImporting by remember { mutableStateOf(false) }
+    var customIntervalText by remember(snapshot.syncIntervalMinutes) { mutableStateOf(snapshot.syncIntervalMinutes.toString()) }
+
+    fun updateAppTheme(transform: (AppThemeConfig) -> AppThemeConfig) {
+        scope.launch {
+            resolvedThemeRepo.saveThemeConfig(transform(themeConfig))
+        }
+    }
 
     if (showWidgetStudio) {
         Dialog(
@@ -179,6 +210,141 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineSmall
         )
 
+        // Global Material 3 Expressive (M3E) App Appearance & Behavior
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "App Appearance (Material 3 Expressive)",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Globally harmonizes rings, forecast charts, badges, and surfaces across the entire app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = "Theme Mode",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = themeConfig.themeMode == mode,
+                            onClick = { updateAppTheme { it.copy(themeMode = mode) } },
+                            label = { Text(mode.label) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = "M3E Color Scheme",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppColorSeed.entries.forEach { seed ->
+                        FilterChip(
+                            selected = themeConfig.colorSeed == seed,
+                            onClick = { updateAppTheme { it.copy(colorSeed = seed) } },
+                            label = { Text(seed.label) },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(seed.swatchArgb))
+                                )
+                            }
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Shape Scale",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppShapeStyle.entries.forEach { shape ->
+                        FilterChip(
+                            selected = themeConfig.shapeStyle == shape,
+                            onClick = { updateAppTheme { it.copy(shapeStyle = shape) } },
+                            label = { Text(shape.label) }
+                        )
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("AMOLED Pitch-Black Dark Mode", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Pure black background in dark theme",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = themeConfig.amoledDark,
+                        onCheckedChange = { checked -> updateAppTheme { it.copy(amoledDark = checked) } }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Show Used % on Dashboard", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Display consumed % instead of remaining %",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = themeConfig.showUsedPercent,
+                        onCheckedChange = { checked -> updateAppTheme { it.copy(showUsedPercent = checked) } }
+                    )
+                }
+
+                Text(
+                    text = "Default Start Tab",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "Usage", 1 to "Forecast").forEach { (tabIdx, label) ->
+                        FilterChip(
+                            selected = themeConfig.defaultStartTab == tabIdx,
+                            onClick = { updateAppTheme { it.copy(defaultStartTab = tabIdx) } },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        }
+
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -189,7 +355,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "Customize theme (${globalWidgetConfig.themeStyle.label}), metric (${globalWidgetConfig.displayMode.name.lowercase()} %), palette, opacity, and corner radius across your widgets.",
+                    text = "Customize theme (${globalWidgetConfig.themeStyle.label}), template (${globalWidgetConfig.gaugeVisual.label}), palette (${globalWidgetConfig.accentPalette.label}), opacity, and corner radius across your widgets.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -209,27 +375,74 @@ fun SettingsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val activeIntervalLabel = if (snapshot.syncIntervalMinutes == 60) {
+                    "1h (60m)"
+                } else {
+                    "${snapshot.syncIntervalMinutes}m"
+                }
                 Text(
-                    text = "Background Refresh Interval",
+                    text = "Sync Interval · Active: $activeIntervalLabel",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "WorkManager checks gemini.google.com/usage locally using a lightweight HTTP fast-path first, falling back to an event-driven WebView only when JS hydration is needed.",
+                    text = "Choose a preset or enter a custom interval (1–1440 min). Intervals under 15m use chained WorkManager + live foreground refresh (set Battery to Unrestricted for best reliability).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    intervals.forEach { minutes ->
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presetIntervals.forEach { (minutes, label) ->
                         FilterChip(
                             selected = snapshot.syncIntervalMinutes == minutes,
                             onClick = {
+                                customIntervalText = minutes.toString()
                                 scope.launch {
                                     repository.saveSyncInterval(minutes)
                                     SyncScheduler.updatePeriodicInterval(context.applicationContext, minutes)
                                 }
+                                Toast.makeText(context, "Sync interval set to $label", Toast.LENGTH_SHORT).show()
                             },
-                            label = { Text("${minutes}m") }
+                            label = { Text(label) }
                         )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = customIntervalText,
+                        onValueChange = { input ->
+                            customIntervalText = input.filter { it.isDigit() }.take(4)
+                        },
+                        label = { Text("Custom (minutes)") },
+                        placeholder = { Text("1 – 1440") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val parsed = customIntervalText.toIntOrNull()
+                            if (parsed == null || parsed !in 1..1440) {
+                                Toast.makeText(
+                                    context,
+                                    "Enter a number between 1 and 1440 minutes",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                return@Button
+                            }
+                            scope.launch {
+                                repository.saveSyncInterval(parsed)
+                                SyncScheduler.updatePeriodicInterval(context.applicationContext, parsed)
+                            }
+                            Toast.makeText(context, "Sync interval set to ${parsed}m", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Text("Apply")
                     }
                 }
             }

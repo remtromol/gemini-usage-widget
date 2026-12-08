@@ -1,5 +1,8 @@
 package com.local.geminiusage.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
@@ -55,9 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,11 +85,11 @@ import kotlin.math.roundToInt
 @Composable
 fun UsageWebViewScreen(
     snapshot: UsageSnapshot,
-    repository: UsageRepository
+    repository: UsageRepository,
+    showUsedPercent: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
 
     var isSyncing by remember { mutableStateOf(false) }
     var showLoginModal by remember { mutableStateOf(false) }
@@ -226,6 +227,7 @@ fun UsageWebViewScreen(
                 percent = snapshot.sessionRemainingPercent,
                 level = snapshot.sessionLevel,
                 resetText = snapshot.sessionResetCountdown,
+                showUsedPercent = showUsedPercent,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -237,6 +239,7 @@ fun UsageWebViewScreen(
                 percent = snapshot.weeklyRemainingPercent,
                 level = snapshot.weeklyLevel,
                 resetText = snapshot.weeklyResetCountdown,
+                showUsedPercent = showUsedPercent,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -410,8 +413,12 @@ fun UsageWebViewScreen(
                             )
                             IconButton(
                                 onClick = {
-                                    clipboard.setText(
-                                        AnnotatedString(snapshot.debugLog.ifBlank { "(empty)" })
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(
+                                        ClipData.newPlainText(
+                                            "Gemini Scrape Log",
+                                            snapshot.debugLog.ifBlank { "(empty)" }
+                                        )
                                     )
                                     Toast.makeText(context, "Copied scrape log", Toast.LENGTH_SHORT).show()
                                 },
@@ -447,12 +454,14 @@ private fun HorizontalQuotaCard(
     percent: Int?,
     level: QuotaLevel,
     resetText: String,
+    showUsedPercent: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val accent = quotaStatusColor(level)
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val usedPercent = percent?.let { (100 - it).coerceIn(0, 100) }
-    val sweepAngle = ((percent ?: 0).coerceIn(0, 100) / 100f) * 360f
+    val displayValue = if (showUsedPercent) usedPercent else percent
+    val sweepAngle = ((displayValue ?: 0).coerceIn(0, 100) / 100f) * 360f
 
     ElevatedCard(
         modifier = modifier,
@@ -523,13 +532,13 @@ private fun HorizontalQuotaCard(
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = percent?.let { "$it%" } ?: "--%",
+                            text = displayValue?.let { "$it%" } ?: "--%",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = accent
                         )
                         Text(
-                            text = if (percent != null) "left" else "no data",
+                            text = if (displayValue != null) (if (showUsedPercent) "used" else "left") else "no data",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -559,7 +568,7 @@ private fun HorizontalQuotaCard(
                 }
 
                 LinearProgressIndicator(
-                    progress = { (percent ?: 0) / 100f },
+                    progress = { (displayValue ?: 0) / 100f },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

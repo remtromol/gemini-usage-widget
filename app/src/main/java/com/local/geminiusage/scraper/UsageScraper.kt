@@ -27,9 +27,11 @@ object UsageScraper {
     fun sanitizeUserAgent(defaultUserAgent: String?): String {
         if (defaultUserAgent.isNullOrBlank()) return FALLBACK_DESKTOP_MOBILE_UA
         return defaultUserAgent
-            .replace("; wv)", ")")
+            .replace(Regex(""";\s*wv\b"""), "")
             .replace(" wv)", ")")
             .replace(Regex("""\bVersion/\d+\.\d+\s*"""), "")
+            .replace(Regex("""\s{2,}"""), " ")
+            .trim()
     }
 
     /**

@@ -82,8 +82,8 @@ object UsageAnalytics {
                 dailyBudgetPerDay = baseDailyBudget
             } else {
                 dailyBudgetMode = "dynamic"
-                dailyBudgetPerDay = if (hoursUntilReset != null && hoursUntilReset > 0.0) {
-                    if (used24 >= 0.05 && resetsAtMillis != null) {
+                dailyBudgetPerDay = if (hoursUntilReset > 0.0) {
+                    if (used24 >= 0.05) {
                         val daysAtStart = max(1.0, (resetsAtMillis - activeStartMs) / DAY_MS)
                         val poolAtStart = min(100.0, remaining + used24)
                         poolAtStart / daysAtStart

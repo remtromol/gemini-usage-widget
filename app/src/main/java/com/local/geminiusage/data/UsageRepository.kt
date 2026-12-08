@@ -103,10 +103,7 @@ class UsageRepository(private val context: Context) {
     }
 
     suspend fun saveSyncInterval(minutes: Int) {
-        val clamped = when (minutes) {
-            15, 30, 60 -> minutes
-            else -> 30
-        }
+        val clamped = minutes.coerceIn(1, 1440)
         context.usageDataStore.edit { prefs ->
             prefs[Keys.SYNC_INTERVAL_MINUTES] = clamped
         }

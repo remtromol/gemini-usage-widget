@@ -10,6 +10,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.local.geminiusage.R
 import com.local.geminiusage.data.SyncStatus
+import com.local.geminiusage.data.UsageRepository
 import com.local.geminiusage.scraper.LocalUsageFetcher
 
 class UsageSyncWorker(
@@ -23,7 +24,13 @@ class UsageSyncWorker(
     }
 
     override suspend fun doWork(): Result {
-        val scrapeResult = LocalUsageFetcher.syncAndPersist(applicationContext)
+        val repository = UsageRepository(applicationContext)
+        val scrapeResult = LocalUsageFetcher.syncAndPersist(applicationContext, repository)
+
+        val intervalMinutes = repository.getSnapshot().syncIntervalMinutes
+        if (intervalMinutes in 1..14 && scrapeResult.status != SyncStatus.SIGN_IN_REQUIRED) {
+            SyncScheduler.scheduleShortIntervalNext(applicationContext, intervalMinutes)
+        }
 
         return if (scrapeResult.status == SyncStatus.NETWORK_ERROR && runAttemptCount < 2) {
             Result.retry()

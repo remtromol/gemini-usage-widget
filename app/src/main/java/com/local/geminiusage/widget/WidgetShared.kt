@@ -49,6 +49,7 @@ import com.local.geminiusage.data.RiskLevel
 import com.local.geminiusage.data.UsageAnalytics
 import com.local.geminiusage.data.UsageSnapshot
 import com.local.geminiusage.data.WidgetAccentPalette
+import com.local.geminiusage.data.WidgetBorderStyle
 import com.local.geminiusage.data.WidgetStyleConfig
 import com.local.geminiusage.data.WidgetTapAction
 import com.local.geminiusage.data.WidgetThemeStyle
@@ -130,40 +131,48 @@ internal fun StyledWidgetContainer(
     style: WidgetStyleConfig,
     horizontalPadDp: Int,
     verticalPadDp: Int,
+    transparentBackground: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val alpha = (style.backgroundAlphaPercent.coerceIn(15, 100) / 100f)
-    val bgModifier = when (style.themeStyle) {
-        WidgetThemeStyle.DYNAMIC -> {
-            if (style.backgroundAlphaPercent >= 98) {
-                GlanceModifier.background(GlanceTheme.colors.widgetBackground)
-            } else {
-                GlanceModifier.background(
-                    ColorProvider(
-                        day = Color(0xFFF4F6FA).copy(alpha = alpha),
-                        night = Color(0xFF1A1C20).copy(alpha = alpha)
+    val hPad = (horizontalPadDp + style.density.padDeltaDp).coerceAtLeast(4)
+    val vPad = (verticalPadDp + style.density.padDeltaDp).coerceAtLeast(4)
+
+    val bgModifier = if (transparentBackground) {
+        GlanceModifier.background(ColorProvider(day = Color.Transparent, night = Color.Transparent))
+    } else {
+        when (style.themeStyle) {
+            WidgetThemeStyle.DYNAMIC -> {
+                if (style.backgroundAlphaPercent >= 98) {
+                    GlanceModifier.background(GlanceTheme.colors.widgetBackground)
+                } else {
+                    GlanceModifier.background(
+                        ColorProvider(
+                            day = Color(0xFFF4F6FA).copy(alpha = alpha),
+                            night = Color(0xFF1A1C20).copy(alpha = alpha)
+                        )
                     )
-                )
+                }
             }
+            WidgetThemeStyle.OLED_DARK -> GlanceModifier.background(
+                ColorProvider(
+                    day = Color(0xFF000000).copy(alpha = alpha),
+                    night = Color(0xFF000000).copy(alpha = alpha)
+                )
+            )
+            WidgetThemeStyle.TRANSLUCENT -> GlanceModifier.background(
+                ColorProvider(
+                    day = Color(0xFFFFFFFF).copy(alpha = (alpha * 0.72f).coerceIn(0.15f, 0.85f)),
+                    night = Color(0xFF101318).copy(alpha = (alpha * 0.70f).coerceIn(0.15f, 0.85f))
+                )
+            )
+            WidgetThemeStyle.HIGH_CONTRAST -> GlanceModifier.background(
+                ColorProvider(
+                    day = Color(0xFF0F172A).copy(alpha = alpha),
+                    night = Color(0xFF0B0F19).copy(alpha = alpha)
+                )
+            )
         }
-        WidgetThemeStyle.OLED_DARK -> GlanceModifier.background(
-            ColorProvider(
-                day = Color(0xFF000000).copy(alpha = alpha),
-                night = Color(0xFF000000).copy(alpha = alpha)
-            )
-        )
-        WidgetThemeStyle.TRANSLUCENT -> GlanceModifier.background(
-            ColorProvider(
-                day = Color(0xFFFFFFFF).copy(alpha = (alpha * 0.72f).coerceIn(0.15f, 0.85f)),
-                night = Color(0xFF101318).copy(alpha = (alpha * 0.70f).coerceIn(0.15f, 0.85f))
-            )
-        )
-        WidgetThemeStyle.HIGH_CONTRAST -> GlanceModifier.background(
-            ColorProvider(
-                day = Color(0xFF0F172A).copy(alpha = alpha),
-                night = Color(0xFF0B0F19).copy(alpha = alpha)
-            )
-        )
     }
 
     val clickAction = when (style.tapAction) {
@@ -171,17 +180,54 @@ internal fun StyledWidgetContainer(
         WidgetTapAction.REFRESH_ONLY -> actionRunCallback<RefreshUsageAction>()
     }
 
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .then(bgModifier)
-            .cornerRadius(style.cornerRadiusDp.dp)
-            .clickable(clickAction)
-            .padding(horizontal = horizontalPadDp.dp, vertical = verticalPadDp.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        content()
+    val borderColor: GlanceColorProvider? = if (transparentBackground) {
+        null
+    } else {
+        when (style.borderStyle) {
+            WidgetBorderStyle.NONE -> null
+            WidgetBorderStyle.SUBTLE -> ColorProvider(
+                day = Color(0x28000000),
+                night = Color(0x30FFFFFF)
+            )
+            WidgetBorderStyle.ACCENT -> quotaColorProvider(QuotaLevel.HIGH, style.accentPalette, WindowKind.SESSION)
+        }
+    }
+
+    if (borderColor != null) {
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .background(borderColor)
+                .cornerRadius(style.cornerRadiusDp.dp)
+                .padding(1.5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .then(bgModifier)
+                    .cornerRadius((style.cornerRadiusDp - 1.5f).coerceAtLeast(6f).dp)
+                    .clickable(clickAction)
+                    .padding(horizontal = hPad.dp, vertical = vPad.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                content()
+            }
+        }
+    } else {
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .then(bgModifier)
+                .cornerRadius(style.cornerRadiusDp.dp)
+                .clickable(clickAction)
+                .padding(horizontal = hPad.dp, vertical = vPad.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
     }
 }
 
@@ -298,18 +344,19 @@ internal fun WidgetHeaderRow(
     iconSizeDp: Int = 15,
     style: WidgetStyleConfig = WidgetStyleConfig()
 ) {
+    if (!style.showHeader) return
     val muted = secondaryTextColor(style)
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title,
+            text = style.resolvedTitle(title),
             modifier = GlanceModifier.defaultWeight(),
             maxLines = 1,
             style = TextStyle(
                 color = primaryTextColor(style),
-                fontSize = 11.sp,
+                fontSize = style.scaledSp(11).sp,
                 fontWeight = FontWeight.Bold
             )
         )
@@ -319,12 +366,16 @@ internal fun WidgetHeaderRow(
                 maxLines = 1,
                 style = TextStyle(
                     color = muted,
-                    fontSize = 10.sp
+                    fontSize = style.scaledSp(10).sp
                 )
             )
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            if (style.showRefreshButton) {
+                Spacer(modifier = GlanceModifier.width(4.dp))
+            }
         }
-        RefreshIconButton(iconSizeDp = iconSizeDp, tint = muted)
+        if (style.showRefreshButton) {
+            RefreshIconButton(iconSizeDp = iconSizeDp, tint = muted)
+        }
     }
 }
 
@@ -365,7 +416,7 @@ internal fun QuotaMetricBlock(
                 maxLines = 1,
                 style = TextStyle(
                     color = barColor,
-                    fontSize = valueFontSp.sp,
+                    fontSize = style.scaledSp(valueFontSp).sp,
                     fontWeight = FontWeight.Bold
                 )
             )
@@ -626,6 +677,16 @@ internal fun resolveAccentColorArgb(
         isSystemNightMode(context)
 
     val c = when (palette) {
+        WidgetAccentPalette.MATERIAL_EXPRESSIVE -> when (level) {
+            QuotaLevel.HIGH -> if (kind == WindowKind.SESSION) {
+                if (dark) Color(0xFFC2C1FF) else Color(0xFF5150AB)
+            } else {
+                if (dark) Color(0xFFC8C3DC) else Color(0xFF5E5C72)
+            }
+            QuotaLevel.MEDIUM -> if (dark) Color(0xFFF3B3D2) else Color(0xFF814C68)
+            QuotaLevel.LOW -> if (dark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A)
+            QuotaLevel.UNKNOWN -> if (dark) Color(0xFF9AA0A6) else Color(0xFF5F6368)
+        }
         WidgetAccentPalette.TRAFFIC_LIGHT -> when (level) {
             QuotaLevel.HIGH -> if (dark) Color(0xFF66BB6A) else Color(0xFF2E7D32)
             QuotaLevel.MEDIUM -> if (dark) Color(0xFFFFB74D) else Color(0xFFEF6C00)
@@ -650,6 +711,38 @@ internal fun resolveAccentColorArgb(
         }
         WidgetAccentPalette.MONOCHROME -> {
             if (dark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+        }
+        WidgetAccentPalette.WARM_AMBER -> when (level) {
+            QuotaLevel.LOW -> if (dark) Color(0xFFFF7043) else Color(0xFFD84315)
+            else -> if (kind == WindowKind.SESSION) {
+                if (dark) Color(0xFFFFB74D) else Color(0xFFE65100)
+            } else {
+                if (dark) Color(0xFFFFD54F) else Color(0xFFF57F17)
+            }
+        }
+        WidgetAccentPalette.SUNSET_CORAL -> when (level) {
+            QuotaLevel.LOW -> if (dark) Color(0xFFFF5252) else Color(0xFFC62828)
+            else -> if (kind == WindowKind.SESSION) {
+                if (dark) Color(0xFFFF8A80) else Color(0xFFD81B60)
+            } else {
+                if (dark) Color(0xFFFFAB91) else Color(0xFFE64A19)
+            }
+        }
+        WidgetAccentPalette.NORD_FROST -> when (level) {
+            QuotaLevel.LOW -> if (dark) Color(0xFFBF616A) else Color(0xFFB71C1C)
+            else -> if (kind == WindowKind.SESSION) {
+                if (dark) Color(0xFF88C0D0) else Color(0xFF0277BD)
+            } else {
+                if (dark) Color(0xFF81A1C1) else Color(0xFF283593)
+            }
+        }
+        WidgetAccentPalette.TERMINAL_GREEN -> when (level) {
+            QuotaLevel.LOW -> if (dark) Color(0xFFFF5252) else Color(0xFFC62828)
+            else -> if (kind == WindowKind.SESSION) {
+                if (dark) Color(0xFF00E676) else Color(0xFF00C853)
+            } else {
+                if (dark) Color(0xFF69F0AE) else Color(0xFF2E7D32)
+            }
         }
     }
     return c.toArgb()
@@ -690,9 +783,19 @@ internal fun resolveSecondaryTextArgb(context: Context, style: WidgetStyleConfig
 
 internal fun quotaColorProvider(
     level: QuotaLevel,
-    palette: WidgetAccentPalette = WidgetAccentPalette.TRAFFIC_LIGHT,
+    palette: WidgetAccentPalette = WidgetAccentPalette.MATERIAL_EXPRESSIVE,
     kind: WindowKind = WindowKind.SESSION
 ): GlanceColorProvider = when (palette) {
+    WidgetAccentPalette.MATERIAL_EXPRESSIVE -> when (level) {
+        QuotaLevel.HIGH -> if (kind == WindowKind.SESSION) {
+            ColorProvider(day = Color(0xFF5150AB), night = Color(0xFFC2C1FF))
+        } else {
+            ColorProvider(day = Color(0xFF5E5C72), night = Color(0xFFC8C3DC))
+        }
+        QuotaLevel.MEDIUM -> ColorProvider(day = Color(0xFF814C68), night = Color(0xFFF3B3D2))
+        QuotaLevel.LOW -> ColorProvider(day = Color(0xFFBA1A1A), night = Color(0xFFFFB4AB))
+        QuotaLevel.UNKNOWN -> ColorProvider(day = Color(0xFF5F6368), night = Color(0xFFBDC1C6))
+    }
     WidgetAccentPalette.TRAFFIC_LIGHT -> when (level) {
         QuotaLevel.HIGH -> ColorProvider(day = Color(0xFF2E7D32), night = Color(0xFF66BB6A))
         QuotaLevel.MEDIUM -> ColorProvider(day = Color(0xFFEF6C00), night = Color(0xFFFFB74D))
@@ -717,12 +820,44 @@ internal fun quotaColorProvider(
     }
     WidgetAccentPalette.MONOCHROME ->
         ColorProvider(day = Color(0xFF1E293B), night = Color(0xFFE2E8F0))
+    WidgetAccentPalette.WARM_AMBER -> when (level) {
+        QuotaLevel.LOW -> ColorProvider(day = Color(0xFFD84315), night = Color(0xFFFF7043))
+        else -> if (kind == WindowKind.SESSION) {
+            ColorProvider(day = Color(0xFFE65100), night = Color(0xFFFFB74D))
+        } else {
+            ColorProvider(day = Color(0xFFF57F17), night = Color(0xFFFFD54F))
+        }
+    }
+    WidgetAccentPalette.SUNSET_CORAL -> when (level) {
+        QuotaLevel.LOW -> ColorProvider(day = Color(0xFFC62828), night = Color(0xFFFF5252))
+        else -> if (kind == WindowKind.SESSION) {
+            ColorProvider(day = Color(0xFFD81B60), night = Color(0xFFFF8A80))
+        } else {
+            ColorProvider(day = Color(0xFFE64A19), night = Color(0xFFFFAB91))
+        }
+    }
+    WidgetAccentPalette.NORD_FROST -> when (level) {
+        QuotaLevel.LOW -> ColorProvider(day = Color(0xFFB71C1C), night = Color(0xFFBF616A))
+        else -> if (kind == WindowKind.SESSION) {
+            ColorProvider(day = Color(0xFF0277BD), night = Color(0xFF88C0D0))
+        } else {
+            ColorProvider(day = Color(0xFF283593), night = Color(0xFF81A1C1))
+        }
+    }
+    WidgetAccentPalette.TERMINAL_GREEN -> when (level) {
+        QuotaLevel.LOW -> ColorProvider(day = Color(0xFFC62828), night = Color(0xFFFF5252))
+        else -> if (kind == WindowKind.SESSION) {
+            ColorProvider(day = Color(0xFF00C853), night = Color(0xFF00E676))
+        } else {
+            ColorProvider(day = Color(0xFF2E7D32), night = Color(0xFF69F0AE))
+        }
+    }
 }
 
 internal fun riskColorProvider(level: RiskLevel) = when (level) {
-    RiskLevel.LOW -> ColorProvider(day = Color(0xFF2E7D32), night = Color(0xFF66BB6A))
-    RiskLevel.MODERATE -> ColorProvider(day = Color(0xFFEF6C00), night = Color(0xFFFFB74D))
-    RiskLevel.HIGH, RiskLevel.DEPLETED -> ColorProvider(day = Color(0xFFC62828), night = Color(0xFFEF5350))
+    RiskLevel.LOW -> ColorProvider(day = Color(0xFF5150AB), night = Color(0xFFC2C1FF))
+    RiskLevel.MODERATE -> ColorProvider(day = Color(0xFF814C68), night = Color(0xFFF3B3D2))
+    RiskLevel.HIGH, RiskLevel.DEPLETED -> ColorProvider(day = Color(0xFFBA1A1A), night = Color(0xFFFFB4AB))
 }
 
 internal fun trackColorFor(style: WidgetStyleConfig): GlanceColorProvider = when (style.themeStyle) {

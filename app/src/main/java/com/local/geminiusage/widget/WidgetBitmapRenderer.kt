@@ -125,7 +125,7 @@ object WidgetBitmapRenderer {
             canvas.drawArc(innerRect, -90f, iClamped * 360f, false, paint)
         }
 
-        if (hasCenter && centerText != null) {
+        if (!centerText.isNullOrBlank()) {
             val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = centerTextColorArgb
                 textAlign = Paint.Align.CENTER
@@ -498,6 +498,118 @@ object WidgetBitmapRenderer {
                 textSize = heightPx * 0.10f
             }
             canvas.drawText(subLabel, cx, heightPx * 0.96f, subPaint)
+        }
+
+        return bmp
+    }
+
+    /**
+     * Renders a crisp 10-segment LED / battery meter bar.
+     */
+    fun renderSegmentedBar(
+        fraction: Float,
+        fillColorArgb: Int,
+        trackColorArgb: Int,
+        segments: Int = 10,
+        widthPx: Int = 360,
+        heightPx: Int = 28
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val clamped = fraction.coerceIn(0f, 1f)
+        val segCount = segments.coerceIn(4, 20)
+        val gap = widthPx * 0.018f
+        val segW = (widthPx - gap * (segCount - 1)) / segCount.toFloat()
+        val radius = heightPx * 0.28f
+        val filledExact = clamped * segCount
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        for (i in 0 until segCount) {
+            val left = i * (segW + gap)
+            val rect = RectF(left, 0f, left + segW, heightPx.toFloat())
+            paint.color = when {
+                i + 1 <= filledExact -> fillColorArgb
+                i < filledExact -> {
+                    val alpha = (android.graphics.Color.alpha(fillColorArgb) * 0.55f).toInt().coerceIn(40, 255)
+                    android.graphics.Color.argb(
+                        alpha,
+                        android.graphics.Color.red(fillColorArgb),
+                        android.graphics.Color.green(fillColorArgb),
+                        android.graphics.Color.blue(fillColorArgb)
+                    )
+                }
+                else -> trackColorArgb
+            }
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
+        return bmp
+    }
+
+    /**
+     * Renders a 7-day GitHub-style burn intensity heat strip (M..S).
+     */
+    fun renderWeeklyHeatStrip(
+        buckets: List<DailyBarBucket>,
+        dailyBudgetPercent: Double,
+        activeColorArgb: Int,
+        overBudgetColorArgb: Int,
+        trackColorArgb: Int,
+        labelColorArgb: Int,
+        todayLabelColorArgb: Int,
+        widthPx: Int = 440,
+        heightPx: Int = 88
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val items = if (buckets.isEmpty()) {
+            listOf("M", "T", "W", "T", "F", "S", "S").mapIndexed { idx, lbl ->
+                DailyBarBucket(lbl, 0.0, idx == 6)
+            }
+        } else {
+            buckets.takeLast(7)
+        }
+
+        val count = items.size
+        val gap = widthPx * 0.025f
+        val cellW = (widthPx - gap * (count - 1)) / count.toFloat()
+        val labelH = heightPx * 0.28f
+        val squareH = (heightPx - labelH - 6f).coerceAtLeast(16f)
+        val corner = min(cellW, squareH) * 0.22f
+        val safeCap = max(5.0, dailyBudgetPercent)
+
+        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            textSize = labelH * 0.80f
+        }
+
+        items.forEachIndexed { idx, bucket ->
+            val left = idx * (cellW + gap)
+            val rect = RectF(left, 2f, left + cellW, 2f + squareH)
+
+            val used = bucket.usedPercent.coerceAtLeast(0.0)
+            cellPaint.color = if (used < 0.3) {
+                trackColorArgb
+            } else {
+                val ratio = (used / safeCap).coerceIn(0.18, 1.5)
+                val baseColor = if (used > safeCap * 1.05) overBudgetColorArgb else activeColorArgb
+                val alphaFrac = (0.28 + 0.72 * min(1.0, ratio)).toFloat()
+                android.graphics.Color.argb(
+                    (255 * alphaFrac).toInt().coerceIn(50, 255),
+                    android.graphics.Color.red(baseColor),
+                    android.graphics.Color.green(baseColor),
+                    android.graphics.Color.blue(baseColor)
+                )
+            }
+            canvas.drawRoundRect(rect, corner, corner, cellPaint)
+
+            txtPaint.color = if (bucket.isToday) todayLabelColorArgb else labelColorArgb
+            txtPaint.typeface = Typeface.create(
+                Typeface.DEFAULT,
+                if (bucket.isToday) Typeface.BOLD else Typeface.NORMAL
+            )
+            val label = bucket.dayShortLabel.take(2)
+            canvas.drawText(label, left + cellW / 2f, heightPx - 4f, txtPaint)
         }
 
         return bmp

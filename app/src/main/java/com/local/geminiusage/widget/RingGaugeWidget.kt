@@ -3,6 +3,9 @@ package com.local.geminiusage.widget
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -45,11 +48,16 @@ class RingGaugeWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(WidgetBreakpoints.ALL)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val snapshot = UsageRepository(context).getSnapshot()
-        val style = WidgetConfigRepository(context).getGlobalConfig()
-        val bitmaps = prepareRingBitmaps(context, snapshot, style)
+        val appContext = context.applicationContext
+        val usageRepo = UsageRepository(appContext)
+        val configRepo = WidgetConfigRepository(appContext)
+        val initialSnapshot = usageRepo.getSnapshot()
+        val initialStyle = configRepo.getGlobalConfig()
 
         provideContent {
+            val snapshot by usageRepo.usageFlow.collectAsState(initial = initialSnapshot)
+            val style by configRepo.globalConfigFlow.collectAsState(initial = initialStyle)
+            val bitmaps = remember(snapshot, style) { prepareRingBitmaps(appContext, snapshot, style) }
             GlanceTheme {
                 RingGaugeWidgetBody(
                     snapshot = snapshot,
